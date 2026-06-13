@@ -14,9 +14,8 @@ plt.rcParams['figure.dpi'] = 120
 plt.rcParams['font.family'] = 'DejaVu Sans'
 os.makedirs("output", exist_ok=True)
 
-# =============================================================================
+
 # 1. LOAD DATASET
-# =============================================================================
 print("=" * 65)
 print("  SISTEM REKOMENDASI PRODUK KOSMETIK - Content-Based Filtering")
 print("=" * 65)
@@ -28,9 +27,7 @@ print(f"       Jumlah produk  : {df.shape[0]:,}")
 print(f"       Jumlah kolom   : {df.shape[1]}")
 print(f"\n[INFO] Kolom tersedia  : {list(df.columns)}")
 
-# =============================================================================
 # 2. PRE-PROCESSING
-# =============================================================================
 print("\n" + "─" * 65)
 print("  TAHAP 1 — PRE-PROCESSING")
 print("─" * 65)
@@ -78,9 +75,8 @@ print(df[['Label', 'Brand', 'Name', 'Price', 'Rank', 'skin_type']].head(3).to_st
 df.to_csv("output/cosmetics_clean.csv", index=False)
 print("\n     ✓ Dataset bersih disimpan → output/cosmetics_clean.csv")
 
-# =============================================================================
+
 # 3. EXPLORATORY DATA ANALYSIS (EDA)
-# =============================================================================
 print("\n" + "─" * 65)
 print("  TAHAP 2 — EXPLORATORY DATA ANALYSIS (EDA)")
 print("─" * 65)

@@ -10,6 +10,7 @@
 import streamlit as st
 import pandas as pd
 import numpy as np
+import matplotlib
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import seaborn as sns
@@ -18,6 +19,23 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 warnings.filterwarnings('ignore')
+
+# Deteksi versi matplotlib untuk kompatibilitas
+_MPL_VERSION = tuple(int(x) for x in matplotlib.__version__.split('.')[:2])
+
+def _boxplot_labels_kwarg(labels):
+    """Return correct keyword arg for boxplot labels depending on matplotlib version."""
+    if _MPL_VERSION >= (3, 9):
+        return {'tick_labels': labels}
+    else:
+        return {'labels': labels}
+
+def _get_cmap(name):
+    """Compatible cmap getter for all matplotlib versions."""
+    try:
+        return matplotlib.colormaps[name]
+    except AttributeError:
+        return plt.cm.get_cmap(name)
 
 # ══════════════════════════════════════════════════════════════════════════════
 # PAGE CONFIG
@@ -253,10 +271,10 @@ def build_model(df):
         cosine_sim = cosine_similarity(mat, mat)
 
     indices = pd.Series(df2.index, index=df2['Name']).drop_duplicates()
-    return tfidf, cosine_sim, indices
+    return tfidf, cosine_sim, indices, df2
 
 df = load_data()
-tfidf, cosine_sim, indices = build_model(df)
+tfidf, cosine_sim, indices, df_model = build_model(df)
 skin_cols = ['Combination','Dry','Normal','Oily','Sensitive']
 
 SKIN_OPTIONS = {
@@ -415,7 +433,6 @@ with tab1:
             if results.empty:
                 st.warning("Tidak ada rekomendasi yang sesuai filter.")
             else:
-                # Info produk referensi
                 ref = df[df['Name'] == selected_product].iloc[0]
                 ref_skins = [s.capitalize() for s in ref['skin_type'].split()]
 
@@ -463,14 +480,13 @@ with tab1:
                         """, unsafe_allow_html=True)
 
                 with c_right:
-                    # Bar chart similarity
                     fig, ax = plt.subplots(figsize=(5, max(3, len(results)*0.45)))
                     fig.patch.set_facecolor(DARK_BG)
                     ax.set_facecolor(CARD_BG)
 
                     names_short = [n[:28]+"…" if len(n)>28 else n for n in results['Name']]
                     sims_vals   = results['Similarity'].fillna(0).values
-                    cmap        = plt.cm.get_cmap('RdPu')
+                    cmap        = _get_cmap('RdPu')
                     colors      = [cmap(0.35 + 0.6*s/max(sims_vals+1e-9)) for s in sims_vals]
 
                     bars = ax.barh(range(len(names_short))[::-1], sims_vals,
@@ -486,7 +502,6 @@ with tab1:
                     plt.tight_layout()
                     st.pyplot(fig); plt.close()
 
-                    # Scatter price vs rank
                     fig2, ax2 = plt.subplots(figsize=(5, 3.5))
                     fig2.patch.set_facecolor(DARK_BG)
                     ax2.set_facecolor(CARD_BG)
@@ -502,7 +517,6 @@ with tab1:
                     st.pyplot(fig2); plt.close()
 
     else:
-        # ── Mode Jenis Kulit ──────────────────────────────────────────────────
         st.markdown(f"""<div class="info-box">
             Mode ini menampilkan produk <b>terbaik (rating tertinggi)</b> yang cocok
             untuk kulit <b>{skin_label}</b>. Tidak menggunakan cosine similarity.
@@ -549,9 +563,8 @@ with tab1:
 
                     names_s = [n[:25]+"…" if len(n)>25 else n for n in results2['Name']]
 
-                    # Rating bars
                     axes[0].set_facecolor(CARD_BG)
-                    cmap_r = plt.cm.get_cmap('RdPu')
+                    cmap_r = _get_cmap('RdPu')
                     rank_n = (results2['Rank'] - results2['Rank'].min()) / \
                              (results2['Rank'].max() - results2['Rank'].min() + 1e-9)
                     colors_r = [cmap_r(0.3 + 0.6*v) for v in rank_n]
@@ -563,7 +576,6 @@ with tab1:
                     for sp in axes[0].spines.values(): sp.set_visible(False)
                     apply_dark(axes[0], "Rating Produk ⭐", "Rating (0–5)")
 
-                    # Harga bars
                     axes[1].set_facecolor(CARD_BG)
                     colors_p = [SKIN_CLR[i % len(SKIN_CLR)] for i in range(len(results2))]
                     axes[1].barh(range(len(names_s))[::-1], results2['Price'].values,
@@ -583,7 +595,6 @@ with tab2:
     st.markdown('<div class="section-head">Exploratory Data <em>Analysis</em></div>',
                 unsafe_allow_html=True)
 
-    # Metric cards
     total_prod   = df.shape[0]
     total_brand  = df['Brand'].nunique()
     avg_price    = df['Price'].mean()
@@ -626,7 +637,6 @@ with tab2:
     </div>
     """, unsafe_allow_html=True)
 
-    # Row 1
     col1, col2 = st.columns(2)
 
     with col1:
@@ -655,7 +665,6 @@ with tab2:
         for sp in ax.spines.values(): sp.set_visible(False)
         plt.tight_layout(); st.pyplot(fig); plt.close()
 
-    # Row 2
     col3, col4 = st.columns(2)
 
     with col3:
@@ -675,7 +684,6 @@ with tab2:
         fig.patch.set_facecolor(DARK_BG)
         for ax in axes: ax.set_facecolor(CARD_BG)
 
-        # Harga
         axes[0].hist(df['Price'], bins=35, color=ACCENT2, edgecolor='none', alpha=0.9)
         axes[0].axvline(df['Price'].mean(), color=ACCENT, ls='--', lw=1.5,
                         label=f"Mean ${df['Price'].mean():.0f}")
@@ -684,7 +692,6 @@ with tab2:
         apply_dark(axes[0], "Harga (USD)", "USD", "Freq")
         for sp in axes[0].spines.values(): sp.set_visible(False)
 
-        # Rating
         axes[1].hist(df[df['Rank']>0]['Rank'], bins=25,
                      color="#e0c060", edgecolor='none', alpha=0.9)
         axes[1].axvline(df['Rank'].mean(), color='#f0d080', ls='--', lw=1.5,
@@ -696,7 +703,6 @@ with tab2:
 
         plt.tight_layout(); st.pyplot(fig); plt.close()
 
-    # Row 3 — Heatmap + Boxplot
     col5, col6 = st.columns(2)
 
     with col5:
@@ -720,10 +726,11 @@ with tab2:
         order = df.groupby('Label')['Price'].median().sort_values(ascending=False).index
         bp = ax.boxplot(
             [df[df['Label']==l]['Price'].values for l in order],
-            labels=order, patch_artist=True,
+            patch_artist=True,
             medianprops=dict(color=ACCENT, linewidth=2),
             whiskerprops=dict(color=TEXT_MUTE), capprops=dict(color=TEXT_MUTE),
-            flierprops=dict(marker='o', color=ACCENT2, alpha=0.4, markersize=3)
+            flierprops=dict(marker='o', color=ACCENT2, alpha=0.4, markersize=3),
+            **_boxplot_labels_kwarg(list(order))
         )
         for patch, col in zip(bp['boxes'], PALETTE):
             patch.set_facecolor(col); patch.set_alpha(0.6)
@@ -732,7 +739,6 @@ with tab2:
         for sp in ax.spines.values(): sp.set_visible(False)
         plt.tight_layout(); st.pyplot(fig); plt.close()
 
-    # Tabel Data
     st.markdown('<div class="section-head" style="font-size:1.1rem">Preview <em>Dataset</em></div>',
                 unsafe_allow_html=True)
     with st.expander("📋 Tampilkan 100 baris pertama"):
@@ -748,7 +754,6 @@ with tab3:
     st.markdown('<div class="section-head">Analisis <em>Model</em></div>',
                 unsafe_allow_html=True)
 
-    # Model stats
     st.markdown(f"""
     <div class="metric-row">
         <div class="metric-card">
@@ -777,7 +782,6 @@ with tab3:
     col_a, col_b = st.columns(2)
 
     with col_a:
-        # Distribusi similarity score
         fig, ax = plt.subplots(figsize=(6.5, 4))
         fig.patch.set_facecolor(DARK_BG); ax.set_facecolor(CARD_BG)
         sim_flat = cosine_sim[cosine_sim < 1.0].flatten()
@@ -791,13 +795,13 @@ with tab3:
         plt.tight_layout(); st.pyplot(fig); plt.close()
 
     with col_b:
-        # Top 20 TF-IDF terms
         fig, ax = plt.subplots(figsize=(6.5, 4))
         fig.patch.set_facecolor(DARK_BG); ax.set_facecolor(CARD_BG)
         feature_names = tfidf.get_feature_names_out()
-        tfidf_sum     = np.asarray(tfidf.transform(df['combined_features'] if 'combined_features' in df.columns
-                                                   else df.apply(lambda r: r['Label'].lower(), axis=1))
-                                   .sum(axis=0)).flatten()
+        # Gunakan combined_features dari df_model yang sudah pasti ada kolomnya
+        tfidf_sum = np.asarray(
+            tfidf.transform(df_model['combined_features']).sum(axis=0)
+        ).flatten()
         top_idx   = tfidf_sum.argsort()[-20:][::-1]
         top_terms = [feature_names[i] for i in top_idx]
         top_vals  = [tfidf_sum[i] for i in top_idx]
@@ -808,7 +812,6 @@ with tab3:
         for sp in ax.spines.values(): sp.set_visible(False)
         plt.tight_layout(); st.pyplot(fig); plt.close()
 
-    # Heatmap sample similarity
     st.markdown('<div class="section-head" style="font-size:1.1rem">Sample <em>Similarity Matrix</em> (10×10)</div>',
                 unsafe_allow_html=True)
     fig, ax = plt.subplots(figsize=(10, 5))

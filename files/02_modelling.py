@@ -1,4 +1,3 @@
-# =============================================================================
 # SISTEM REKOMENDASI PRODUK KOSMETIK BERDASARKAN JENIS KULIT
 # MENGGUNAKAN CONTENT-BASED FILTERING
 # Nama  : Syavikarani Cahya Putri | NRP: 3325600054
