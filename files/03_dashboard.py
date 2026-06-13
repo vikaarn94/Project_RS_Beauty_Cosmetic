@@ -256,19 +256,13 @@ def build_model(df):
         return f"{lb} {lb} {br} {nm} {sk} {sk} {ig}"
 
     df2 = df.copy()
-    if 'combined_features' not in df2.columns:
-        df2['combined_features'] = df2.apply(combined, axis=1)
+    df2['combined_features'] = df2.apply(combined, axis=1)
 
-    if os.path.exists("output/tfidf_vectorizer.pkl") and \
-       os.path.exists("output/cosine_sim_matrix.npy"):
-        with open("output/tfidf_vectorizer.pkl","rb") as f:
-            tfidf = pickle.load(f)
-        cosine_sim = np.load("output/cosine_sim_matrix.npy")
-    else:
-        tfidf = TfidfVectorizer(analyzer='word', ngram_range=(1,2),
-                                min_df=2, max_df=0.95, sublinear_tf=True)
-        mat   = tfidf.fit_transform(df2['combined_features'])
-        cosine_sim = cosine_similarity(mat, mat)
+    # Selalu refit dari scratch — hindari masalah kompatibilitas pkl
+    tfidf = TfidfVectorizer(analyzer='word', ngram_range=(1,2),
+                            min_df=2, max_df=0.95, sublinear_tf=True)
+    mat        = tfidf.fit_transform(df2['combined_features'])
+    cosine_sim = cosine_similarity(mat, mat)
 
     indices = pd.Series(df2.index, index=df2['Name']).drop_duplicates()
     return tfidf, cosine_sim, indices, df2
@@ -871,36 +865,25 @@ with tab4:
         """, unsafe_allow_html=True)
 
     with col_j:
-        st.markdown("""
-        <div class="prod-card">
-            <div class="prod-name" style="font-size:1.1rem;margin-bottom:1rem">⚙️ Alur Metodologi</div>
-            <div style="font-size:0.83rem;color:#c09090;line-height:2">
-                <span style="color:#d4688e;font-weight:500">① Pre-processing</span><br>
-                <span style="color:#5a3a4a;padding-left:1rem">→</span>
-                Missing value, duplikat, normalisasi teks, skin_type<br>
-
-                <span style="color:#d4688e;font-weight:500">② EDA</span><br>
-                <span style="color:#5a3a4a;padding-left:1rem">→</span>
-                Distribusi data, brand, harga, rating, heatmap<br>
-
-                <span style="color:#d4688e;font-weight:500">③ Feature Engineering</span><br>
-                <span style="color:#5a3a4a;padding-left:1rem">→</span>
-                combined_features (Label×2 + Brand + Name + SkinType×2 + Ingredients)<br>
-
-                <span style="color:#d4688e;font-weight:500">④ Modelling</span><br>
-                <span style="color:#5a3a4a;padding-left:1rem">→</span>
-                TF-IDF Vectorizer (ngram 1–2) + Cosine Similarity<br>
-
-                <span style="color:#d4688e;font-weight:500">⑤ Implementasi</span><br>
-                <span style="color:#5a3a4a;padding-left:1rem">→</span>
-                Rekomendasi by produk & by jenis kulit<br>
-
-                <span style="color:#d4688e;font-weight:500">⑥ Visualisasi</span><br>
-                <span style="color:#5a3a4a;padding-left:1rem">→</span>
-                Dashboard Streamlit interaktif
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+        metodologi_html = (
+            '<div class="prod-card">'
+            '<div class="prod-name" style="font-size:1.1rem;margin-bottom:1rem">⚙️ Alur Metodologi</div>'
+            '<div style="font-size:0.83rem;color:#c09090;line-height:2">'
+            '<span style="color:#d4688e;font-weight:500">① Pre-processing</span><br>'
+            '<span style="color:#5a3a4a;padding-left:1rem">→</span> Missing value, duplikat, normalisasi teks, skin_type<br><br>'
+            '<span style="color:#d4688e;font-weight:500">② EDA</span><br>'
+            '<span style="color:#5a3a4a;padding-left:1rem">→</span> Distribusi data, brand, harga, rating, heatmap<br><br>'
+            '<span style="color:#d4688e;font-weight:500">③ Feature Engineering</span><br>'
+            '<span style="color:#5a3a4a;padding-left:1rem">→</span> combined_features (Label×2 + Brand + Name + SkinType×2 + Ingredients)<br><br>'
+            '<span style="color:#d4688e;font-weight:500">④ Modelling</span><br>'
+            '<span style="color:#5a3a4a;padding-left:1rem">→</span> TF-IDF Vectorizer (ngram 1–2) + Cosine Similarity<br><br>'
+            '<span style="color:#d4688e;font-weight:500">⑤ Implementasi</span><br>'
+            '<span style="color:#5a3a4a;padding-left:1rem">→</span> Rekomendasi by produk &amp; by jenis kulit<br><br>'
+            '<span style="color:#d4688e;font-weight:500">⑥ Visualisasi</span><br>'
+            '<span style="color:#5a3a4a;padding-left:1rem">→</span> Dashboard Streamlit interaktif'
+            '</div></div>'
+        )
+        st.markdown(metodologi_html, unsafe_allow_html=True)
 
     st.markdown("""
     <div class="prod-card" style="margin-top:1rem;text-align:center;border-color:#2e1520">
